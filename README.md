@@ -25,7 +25,8 @@ yok. Bütün satırlarda içerik doğrulandı:
 |---|---|---|
 | Yerel · iPhone → iPad | 200,3 MB | 280,1 / 367,2 Mbit/sn |
 | Yerel · iPad → iPhone | 12,7 MB | 17,7 / 61,0 Mbit/sn |
-| İnternet · doğrudan (iPhone mobil verisi → iPad, npm dosyası, SHA‑512) | 4,0 MB | 18,8 / 31,2 Mbit/sn, ilk bayt 570 ms |
+| İnternet · doğrudan · kısa (iPhone mobil verisi → iPad, 1 npm dosyası, SHA‑512) | 4,0 MB | 18,8 / 31,2 Mbit/sn, ilk bayt 570 ms |
+| İnternet · doğrudan · uzun (iPhone mobil verisi → iPad, 5 npm dosyası, SHA‑512) | 27,2 MB | 86,0 / 112,6 Mbit/sn, ilk bayt 194 ms |
 
 Erişim noktasında Safari iPhone'da yalnızca mobil veri adresini (`10.x`) verir; bağlantı
 iPhone'un erişim noktası adresi üzerinden, iPhone'dan gelen denetimlerle (prflx) kurulur. v0.2.1'de
