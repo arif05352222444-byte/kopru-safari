@@ -56,6 +56,7 @@ video.mirror { transform: scaleX(-1); }
 .status { min-height: 1.4em; font-weight: 600; }
 .status.err { color: var(--bad); }
 .status.ok { color: var(--ok); }
+.status.warn { color: var(--warn-fg); background: var(--warn-bg); border-radius: 10px; padding: 10px 12px; }
 .warn { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 10px 12px; }
 .kpi { font-size: 26px; font-weight: 700; }
 .hero { text-align: center; }

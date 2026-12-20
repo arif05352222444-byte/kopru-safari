@@ -45,6 +45,7 @@ export class Link extends Emitter {
     this.tag = 0;
     this.offerMid = null;
     this.localCands = [];
+    this.remoteCands = [];
   }
 
   _setState(s) {
@@ -134,6 +135,7 @@ export class Link extends Emitter {
   async acceptOffer(text) {
     const d = await decodeSignal(text);
     if (d.kind !== KIND_OFFER) throw new Error('Bu bir yanıt kodu; iPad\'in gösterdiği eşleşme kodunu okutun.');
+    this.remoteCands = d.info.cands;
     log('Uzak adaylar:', d.info.cands.map((c) => `${c.proto}:${c.address}:${c.port}`).join(' , '));
     this.close();
     const pc = (this.pc = this._newPc());
@@ -155,6 +157,7 @@ export class Link extends Emitter {
     const d = await decodeSignal(text);
     if (d.kind !== KIND_ANSWER) throw new Error('Bu, iPad\'in kendi kodu; iPhone\'un gösterdiği yanıt kodunu okutun.');
     if (d.tag !== this.tag) throw new Error('Bu yanıt kodu bu eşleşmeye ait değil (eski kod). iPhone\'da iPad kodunu yeniden okutun.');
+    this.remoteCands = d.info.cands;
     log('Uzak adaylar:', d.info.cands.map((c) => `${c.proto}:${c.address}:${c.port}`).join(' , '));
     this._setState('connecting');
     await this.pc.setRemoteDescription({ type: 'answer', sdp: sdpFor(d, this.offerMid) });

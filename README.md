@@ -29,6 +29,9 @@ HTML prototip. Bu depo yalnızca web sürümünü içerir.
    iznine izin verin (Safari yerel ağ adresini yalnızca kamera izni olan sayfaya açıklar).
 4. **iPhone:** **iPad kodunu okut** › kamera izni › iPad'deki QR'ı okutun.
 5. iPhone'un gösterdiği **yanıt QR'ını** iPad'in ön kamerasına tutun. Rozet **Bağlı** olmalı.
+   QR'ların altındaki "adres" satırlarında iki cihaz aynı ağdan görünmeli (ör. `192.168.0.16` ve
+   `192.168.0.23`). iPhone yalnızca `10.x` gibi bir mobil veri adresi gösteriyorsa iPhone o Wi‑Fi'a
+   bağlı değildir ya da Wi‑Fi'ı elle IP ile yapılandırılmıştır; sayfa bunu ayrıca uyarır.
 6. **iPad › Hız testi:**
    - **Yerel bağlantı** (iki kez) — mobil veri harcamaz
    - **İnternet · doğrudan · kısa** (≈4 MB), sonra **uzun** (≈15–30 MB)

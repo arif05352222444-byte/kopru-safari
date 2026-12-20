@@ -1,6 +1,6 @@
 // Köprü Safari — ortak yardımcılar (bayt işlemleri, biçimlendirme, olay yayıcı).
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const PROTO = 1;
 
 const te = new TextEncoder();

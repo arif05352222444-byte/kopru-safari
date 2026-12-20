@@ -6,7 +6,7 @@
  *    iletilip veri kanalı üzerinden iPhone'a gönderilmesini sağlar.
  */
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const SHELL_CACHE = 'kopru-kabuk-' + VERSION;
 const SHELL = [
   './', './index.html', './app.css', './manifest.webmanifest', './inject.js',

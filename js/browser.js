@@ -12,17 +12,22 @@ export function browserStats() {
   return { ...stats };
 }
 
-export async function initServiceWorker(role) {
+export async function initServiceWorker(role, onUpdate) {
   if (!('serviceWorker' in navigator)) {
     log('Servis çalışanı desteklenmiyor');
     return null;
   }
+  // İlk ziyarette denetleyici yokken gelen devralma "güncelleme" değildir.
+  const hadController = !!navigator.serviceWorker.controller;
   try {
     const reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
     await navigator.serviceWorker.ready;
     const hello = () => navigator.serviceWorker.controller?.postMessage({ k: 'hello', role });
     hello();
-    navigator.serviceWorker.addEventListener('controllerchange', hello);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      hello();
+      if (hadController && onUpdate) onUpdate();
+    });
     setInterval(hello, 15000);
     return reg;
   } catch (e) {

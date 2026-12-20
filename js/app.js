@@ -4,6 +4,7 @@ import { VERSION, fmtBytes, fmtRate, fmtMs, errText, sha256hex, concat, now } fr
 import { log, logText, onLog } from './log.js';
 import { renderQr, openCamera, closeCamera, Scanner, decodeImageUrl } from './qr.js';
 import { Link } from './link.js';
+import { shareNetwork, isHotspotAddress } from './signal.js';
 import { Mux } from './mux.js';
 import { Provider, loadRelay, saveRelay, parseRelayConfig, relayPing } from './provider.js';
 import { Receiver } from './receiver.js';
@@ -83,6 +84,17 @@ function pathText(p) {
   if (!p || !p.local || !p.remote) return 'bilinmiyor';
   const f = (c) => `${c.address}:${c.port} (${c.type || '?'}/${c.protocol || '?'}${c.networkType ? '/' + c.networkType : ''})`;
   return `${f(p.local)}\n⇄ ${f(p.remote)}`;
+}
+
+// iki cihazın adayları aynı ağda mı? Değilse kullanıcıya ne yapacağını söyle.
+function networkAdvice(ipadCands, iphoneCands) {
+  const same = shareNetwork(ipadCands, iphoneCands);
+  if (same !== false) return '';
+  const list = (cs) => cs.map((c) => c.address).join(', ') || '-';
+  if (ipadCands.some((c) => isHotspotAddress(c.address))) {
+    return `iPad iPhone'un erişim noktasında (${list(ipadCands)}) ama Safari iPhone'da yalnızca ${list(iphoneCands)} adresini verdi. Yine de deneniyor; kurulamazsa ikisini aynı ev/ofis Wi‑Fi'ına bağlayın.`;
+  }
+  return `Farklı ağlardasınız: iPad ${list(ipadCands)}, iPhone ${list(iphoneCands)}. iPhone'u iPad'in bağlı olduğu Wi‑Fi'a bağlayın (Ayarlar › Wi‑Fi › ağ › IP'yi Yapılandır: Otomatik), sonra iPad'de yeni kod üretip tekrar okutun.`;
 }
 
 // ------------------------------------------------------------------ ortam kontrolü
@@ -215,7 +227,13 @@ function startRxScanner(stream) {
 async function applyAnswer(text) {
   try {
     await S.link.acceptAnswer(text);
-    status('rx-pair-status', 'Yanıt alındı, bağlanılıyor…');
+    const adv = networkAdvice(S.link.localCands, S.link.remoteCands);
+    if (adv) {
+      log('Ağ uyarısı:', adv);
+      status('rx-pair-status', '⚠︎ ' + adv, 'warn');
+    } else {
+      status('rx-pair-status', 'Yanıt alındı, bağlanılıyor…');
+    }
     return true;
   } catch (e) {
     log('Yanıt uygulanamadı:', errText(e));
@@ -280,7 +298,13 @@ async function acceptOfferText(text) {
     $('tx-copy').hidden = false;
     const qi = renderQr($('tx-qr'), sig.qr);
     $('tx-qr-info').textContent = `QR sürüm ${qi.version}, ${sig.bytes} bayt, ${sig.cands.length} adres: ${sig.cands.map((c) => c.address).join(', ')}`;
-    status('tx-pair-status', 'Bu QR\'ı iPad\'in kamerasına gösterin.');
+    const adv = networkAdvice(link.remoteCands, sig.cands);
+    if (adv) {
+      log('Ağ uyarısı:', adv);
+      status('tx-pair-status', '⚠︎ ' + adv, 'warn');
+    } else {
+      status('tx-pair-status', 'Bu QR\'ı iPad\'in kamerasına gösterin.');
+    }
     closeCamera();
     return sig;
   } catch (e) {
@@ -335,6 +359,11 @@ function onConnected() {
 
 function onDisconnected(why) {
   if (!S.mux && !S.link) return;
+  if (!S.mux && S.link) {
+    const l = S.link;
+    const adv = S.role === 'receiver' ? networkAdvice(l.localCands, l.remoteCands) : networkAdvice(l.remoteCands, l.localCands);
+    if (adv) why += ' — ' + adv;
+  }
   S.disconnectReason = why;
   log('Köprü kapandı:', why);
   teardownSession();
@@ -749,7 +778,11 @@ async function boot() {
   if (isIpad()) $('pick-rx').classList.add('suggest');
   else if (isIphone()) $('pick-tx').classList.add('suggest');
   attachBridge(() => S.rx, () => $('br-mode').value);
-  initServiceWorker(localStorage.getItem('kopru.role') || 'unknown');
+  initServiceWorker(localStorage.getItem('kopru.role') || 'unknown', () => {
+    // Yeni sürüm devraldı: eşleşme/bağlantı yoksa sayfayı yenile, varsa dokunma.
+    if (!S.link && !S.mux) location.reload();
+    else log('Yeni sürüm hazır; bağlantı bitince sayfayı yenileyin.');
+  });
   // Röle kurulum QR'ı iPhone kamerasıyla okutulduysa ayar adres çubuğunda gelir (#role=…).
   if (location.hash.startsWith('#role=')) {
     try {

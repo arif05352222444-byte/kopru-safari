@@ -429,3 +429,26 @@ export function sdpFor(decoded, midOverride) {
   if (midOverride != null) info.mid = midOverride;
   return buildSdp(info);
 }
+
+// ---------------------------------------------------------------- ortak ağ tahmini
+
+// IPv4 için /24, IPv6 için /64 önek; .local (mDNS) adları için bilinmiyor (null).
+export function netKey(addr) {
+  const v4 = parseIPv4(addr);
+  if (v4) return `4:${v4[0]}.${v4[1]}.${v4[2]}`;
+  const v6 = parseIPv6(addr);
+  if (v6) return '6:' + Array.from(v6.subarray(0, 8), (x) => x.toString(16).padStart(2, '0')).join('');
+  return null;
+}
+
+// true: ortak önek var; false: hiç yok (büyük olasılıkla bağlanamaz); null: bilinmiyor (mDNS).
+export function shareNetwork(localCands, remoteCands) {
+  const a = localCands.map((c) => netKey(c.address)).filter(Boolean);
+  const b = new Set(remoteCands.map((c) => netKey(c.address)).filter(Boolean));
+  if (!a.length || !b.size) return null;
+  return a.some((k) => b.has(k));
+}
+
+export function isHotspotAddress(addr) {
+  return /^172\.20\.10\./.test(addr);
+}
