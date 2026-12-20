@@ -6,13 +6,13 @@
  *    iletilip veri kanalı üzerinden iPhone'a gönderilmesini sağlar.
  */
 
-const VERSION = '0.2.2';
+const VERSION = '0.2.3';
 const SHELL_CACHE = 'kopru-kabuk-' + VERSION;
 const SHELL = [
   './', './index.html', './app.css', './manifest.webmanifest', './inject.js',
   './js/app.js', './js/util.js', './js/log.js', './js/signal.js', './js/qr.js', './js/link.js',
   './js/mux.js', './js/provider.js', './js/receiver.js', './js/speed.js', './js/browser.js',
-  './js/wakelock.js', './vendor/jsQR.js', './vendor/qrcode.js',
+  './js/wakelock.js', './js/bgaudio.js', './vendor/jsQR.js', './vendor/qrcode.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

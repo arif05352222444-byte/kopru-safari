@@ -68,6 +68,10 @@ satırları her aday çiftinin durumunu ve sayaçlarını gösterir.
 - iPhone'da sayfa **önde** ve ekran **açık** kalmalı: iOS, kilitli ekranda veya arka planda
   WebRTC'yi askıya alır. Fotoğraf çekmek ya da başka uygulamaya geçmek de köprüyü durdurur;
   ekran görüntüsünü tuşlarla alın. Karşı cihazın sayfası arka plana geçince ekranda uyarı çıkar.
+- **Arka planda da açık tut (deneme, v0.2.3):** duyulmayacak kadar kısık ses çalarak Safari arka
+  plandayken sayfanın çalışmaya devam edip etmediğini dener; iOS 26'da işe yaradığı henüz
+  doğrulanmadı. Çalan başka bir sesi (müzik vb.) durdurur. Safari uygulama değiştiriciden
+  tamamen kapatılırsa köprü her durumda kopar.
 - Kopunca yeniden QR eşleşmesi gerekir.
 - "Tarayıcı" sekmesi ve genel siteler ayrı bir röle gerektirir; bu testte kullanılmıyor.
 - Güvenlik notu: sayfa `github.io` alanında, aynı hesabın diğer GitHub Pages projeleriyle aynı

@@ -11,6 +11,7 @@ import { Receiver } from './receiver.js';
 import * as speed from './speed.js';
 import { initServiceWorker, attachBridge, toUrl, gatewayUrl, browserStats } from './browser.js';
 import { keepAwake, awake, supported as wakeSupported, onAwake } from './wakelock.js';
+import { startBgAudio, stopBgAudio, active as bgActive, onBgAudio } from './bgaudio.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -410,6 +411,7 @@ function onDisconnected(why) {
   stopDiag();
   teardownSession();
   keepAwake(false);
+  stopBgAudio();
   const link = S.link;
   S.link = null;
   // Kapatmadan önce son durumu günlüğe al (tanılama).
@@ -443,6 +445,7 @@ function renderRx() {
   const rx = S.rx;
   if (!rx) return;
   $('rx-rtt').textContent = rx.rtt == null ? '-' : fmtMs(rx.rtt);
+  $('rx-bg-btn').textContent = bgActive() ? 'Arka plan sesini kapat' : 'Arka planda da açık tut (deneme)';
   const p = rx.peerStats;
   const peer = [];
   if (p) {
@@ -477,6 +480,8 @@ function renderTx() {
   const pv = S.tx.peerVis === 'hidden';
   $('tx-warn').hidden = !pv;
   if (pv) $('tx-warn').textContent = 'iPad\'de Köprü sayfası arka planda; iPad\'de Safari\'ye dönün.';
+  $('tx-bg').textContent = bgActive() ? 'Arka plan sesi çalıyor: Safari\'den çıkınca bağlantının sürüp sürmediğini günlükte görürsünüz.' : '';
+  $('tx-bg-btn').textContent = bgActive() ? 'Arka plan sesini kapat' : 'Arka planda da açık tut (deneme)';
   $('tx-wake').textContent = awake() ? 'Açık tutuluyor ✓' : (wakeSupported() ? 'Etkin değil — düğmeye dokunun' : 'Desteklenmiyor: Ayarlar › Ekran ve Parlaklık › Otomatik Kilit › Asla');
   const quiet = Date.now() - tx.lastPing;
   $('tx-hero').textContent = quiet > 8000 ? `iPad'den ${Math.round(quiet / 1000)} sn'dir ses yok` : 'iPad\'e internet veriliyor';
@@ -704,6 +709,10 @@ function bind() {
     onDisconnected('kullanıcı kesti');
   };
   $('tx-log-copy').onclick = () => copy(logText());
+  const bgToggle = (title) => () => (bgActive() ? stopBgAudio() : startBgAudio(title));
+  $('tx-bg-btn').onclick = bgToggle('iPad\'e internet veriliyor');
+  $('rx-bg-btn').onclick = bgToggle('iPhone\'a bağlı');
+  onBgAudio(() => (S.role === 'receiver' ? renderRx() : renderTx()));
   $('rx-disconnect').onclick = () => {
     S.link?.close();
     onDisconnected('kullanıcı kesti');
