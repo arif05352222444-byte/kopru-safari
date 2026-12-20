@@ -236,6 +236,17 @@ export class Provider extends Emitter {
           /* yoksay */
         }
         break;
+      case T.STATS:
+        try {
+          const j = fromJson(p);
+          if (j.vis && j.vis !== this.peerVis) {
+            this.peerVis = j.vis;
+            log('iPad sayfası:', j.vis === 'visible' ? 'önde' : 'arka planda (iOS iPad\'deki köprüyü askıya alabilir)');
+          }
+        } catch {
+          /* yoksay */
+        }
+        break;
       case T.PING:
         this.lastPing = Date.now();
         this.mux.trySend(T.PONG, sid, p);

@@ -452,3 +452,13 @@ export function shareNetwork(localCands, remoteCands) {
 export function isHotspotAddress(addr) {
   return /^172\.20\.10\./.test(addr);
 }
+
+// iPad, iPhone'un adaylarından hiçbiriyle ortak ağda değilse (ör. iPad iPhone'un erişim
+// noktasında, Safari iPhone'da yalnızca hücresel adresi vermiş) bu adayları iPad'e hiç vermemek
+// gerekir. iPad o hücresel adrese denetim paketi yollarsa iPhone'daki Safari aynı uzak adres için
+// ikinci bir UDP akışı açıp ilkinin yerine koyuyor (WebKit NetworkRTCUDPSocketCocoa akışları
+// yalnızca uzak adrese göre tutuyor) ve iPhone'un yanıtları iPad'e ulaşmıyor. Adaysız yanıtta
+// iPad, iPhone'un erişim noktası adresini iPhone'dan gelen denetimlerden öğrenir (prflx).
+export function unreachableRemote(localCands, remoteCands) {
+  return shareNetwork(localCands, remoteCands) === false;
+}

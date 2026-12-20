@@ -68,6 +68,11 @@
     </div>
     <p id="rx-pair-status" class="status"></p>
     <p class="muted small">Kamera izni gerekir: Safari, yerel ağ adresini sayfaya yalnızca kamera izni varsa açıklar.</p>
+    <details class="plog">
+      <summary>Günlük</summary>
+      <button id="rx-plog-copy">Günlüğü kopyala</button>
+      <pre id="rx-plog" class="log short"></pre>
+    </details>
     <button id="rx-back" class="link">Rolü değiştir</button>
   </section>
 
@@ -89,6 +94,11 @@
       </details>
     </div>
     <p id="tx-pair-status" class="status"></p>
+    <details class="plog">
+      <summary>Günlük</summary>
+      <button id="tx-plog-copy">Günlüğü kopyala</button>
+      <pre id="tx-plog" class="log short"></pre>
+    </details>
     <div class="card">
       <h2>Röle (genel siteler için)</h2>
       <p id="tx-relay-state" class="muted"></p>
@@ -173,6 +183,7 @@
       <div id="tx-totals" class="muted"></div>
     </div>
     <p class="warn">Bu sayfa <b>açık</b>, Safari <b>önde</b> ve ekran <b>açık</b> kalmalı. Kilitlenirse veya başka uygulamaya geçilirse iOS köprüyü askıya alır.</p>
+    <p id="tx-warn" class="warn" hidden></p>
     <div class="grid">
       <div class="card"><h3>Ekran açık tutma</h3><div id="tx-wake"></div><button id="tx-wake-btn">Ekranı açık tut</button></div>
       <div class="card"><h3>Yol</h3><div id="tx-path" class="mono"></div></div>

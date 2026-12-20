@@ -6,7 +6,7 @@
 // açar; bu nedenle eşleşmeden önce kamera açılır (QR okumak için zaten gerekli).
 
 import { Emitter, randomU32, sleep } from './util.js';
-import { encodeSignal, decodeSignal, sdpFor, KIND_OFFER, KIND_ANSWER } from './signal.js';
+import { encodeSignal, decodeSignal, sdpFor, unreachableRemote, KIND_OFFER, KIND_ANSWER } from './signal.js';
 import { log } from './log.js';
 
 const RTC = { iceServers: [], bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' };
@@ -160,7 +160,16 @@ export class Link extends Emitter {
     this.remoteCands = d.info.cands;
     log('Uzak adaylar:', d.info.cands.map((c) => `${c.proto}:${c.address}:${c.port}`).join(' , '));
     this._setState('connecting');
-    await this.pc.setRemoteDescription({ type: 'answer', sdp: sdpFor(d, this.offerMid) });
+    let sdp = sdpFor(d, this.offerMid);
+    this.prflxOnly = false;
+    // __kopruForcePrflx: uçtan uca testte erişim noktası durumunu taklit etmek için.
+    if (!d.sdp && (unreachableRemote(this.localCands, d.info.cands) || globalThis.__kopruForcePrflx)) {
+      // Ayrıntı: signal.js › unreachableRemote. iPhone'un adresi iPhone'dan gelen denetimlerden öğrenilir.
+      sdp = sdpFor({ ...d, info: { ...d.info, cands: [] } }, this.offerMid).replace(/a=end-of-candidates\r?\n/g, '');
+      this.prflxOnly = true;
+      log('iPhone\'un adresi iPad\'in ağında değil; adres verilmeden, iPhone\'dan gelen denetimlerle bağlanılıyor (prflx).');
+    }
+    await this.pc.setRemoteDescription({ type: 'answer', sdp });
     // Süre sınırı: 20 sn içinde kanal açılmazsa başarısız say.
     sleep(20000).then(() => {
       if (this.state === 'connecting') {
@@ -168,6 +177,23 @@ export class Link extends Emitter {
         this._setState('failed');
       }
     });
+  }
+
+  // Tanılama: tüm aday çiftleri ve sayaçları tek satırda (* = seçili çift).
+  async pairsText() {
+    if (!this.pc || this.pc.signalingState === 'closed') return '';
+    const stats = await this.pc.getStats();
+    let tr = null;
+    const pairs = [];
+    stats.forEach((s) => {
+      if (s.type === 'transport') tr = s;
+      else if (s.type === 'candidate-pair') pairs.push(s);
+    });
+    const d = (c) => (c ? `${c.candidateType || '?'}:${c.address || c.ip || '?'}:${c.port ?? '?'}` : '?');
+    const v = (x) => (x == null ? '-' : x);
+    const list = pairs.map((p) => `${tr && p.id === tr.selectedCandidatePairId ? '*' : ''}${d(stats.get(p.localCandidateId))}⇄${d(stats.get(p.remoteCandidateId))} `
+      + `${p.state}${p.nominated ? '/N' : ''} gö=${v(p.bytesSent)} al=${v(p.bytesReceived)} istek=${v(p.requestsSent)}→${v(p.responsesReceived)} gelen=${v(p.requestsReceived)}→${v(p.responsesSent)}`);
+    return `${tr ? `dtls=${v(tr.dtlsState)} çift değişimi=${v(tr.selectedCandidatePairChanges)} · ` : ''}${list.join(' | ') || 'çift yok'}`;
   }
 
   async path() {

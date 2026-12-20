@@ -90,11 +90,44 @@ function pathText(p) {
 function networkAdvice(ipadCands, iphoneCands) {
   const same = shareNetwork(ipadCands, iphoneCands);
   if (same !== false) return '';
+  // Erişim noktası: Safari iPhone'da yalnızca hücresel adresi verir ama bağlantı iPhone'dan gelen
+  // denetimlerle kurulur (20.12.2026 cihaz testi); uyarı gerekmez.
+  if (ipadCands.some((c) => isHotspotAddress(c.address))) return '';
   const list = (cs) => cs.map((c) => c.address).join(', ') || '-';
-  if (ipadCands.some((c) => isHotspotAddress(c.address))) {
-    return `iPad iPhone'un erişim noktasında (${list(ipadCands)}) ama Safari iPhone'da yalnızca ${list(iphoneCands)} adresini verdi. Yine de deneniyor; kurulamazsa ikisini aynı ev/ofis Wi‑Fi'ına bağlayın.`;
+  return `Farklı ağlarda görünüyorsunuz: iPad ${list(ipadCands)}, iPhone ${list(iphoneCands)}. Yine de deneniyor. `
+    + 'Kurulamazsa iPad\'i iPhone\'un Kişisel Erişim Noktası\'na bağlayın ya da iki cihazı aynı Wi‑Fi\'a bağlayın.';
+}
+
+// Safari kamera izni yoksa gerçek adresi gizler (yalnızca .local adları verir).
+function hiddenAddressNote(cands, camErr) {
+  const notes = [];
+  if (camErr) notes.push(`Kamera açılamadı (${camErr}).`);
+  if (cands.length && cands.every((c) => c.address.endsWith('.local'))) {
+    notes.push('Adres gizli (.local): bu sekmede kamera izni yok. Bağlanmazsa başka Köprü sekmelerini kapatın, Safari\'de adres çubuğundaki menü › Web Sitesi Ayarları › Kamera › İzin Ver deyip sayfayı yenileyin.');
   }
-  return `Farklı ağlardasınız: iPad ${list(ipadCands)}, iPhone ${list(iphoneCands)}. iPhone'u iPad'in bağlı olduğu Wi‑Fi'a bağlayın (Ayarlar › Wi‑Fi › ağ › IP'yi Yapılandır: Otomatik), sonra iPad'de yeni kod üretip tekrar okutun.`;
+  return notes.join(' ');
+}
+
+function remoteHiddenNote(cands) {
+  return cands.length && cands.every((c) => c.address.endsWith('.local'))
+    ? 'iPad\'in adresi gizli (.local). Bağlanmazsa iPad\'de kamera iznini verip yeni kod üretin.' : '';
+}
+
+// Tanılama: bağlantı açıkken aday çiftlerini günlüğe yaz (ilk dakika 5 sn'de bir, sonra 30 sn'de bir).
+function startDiag(link) {
+  stopDiag();
+  const t0 = Date.now();
+  const tick = () => {
+    if (link !== S.link) return;
+    link.pairsText().then((t) => t && log('ICE:', t)).catch(() => {});
+    S.diagTimer = setTimeout(tick, Date.now() - t0 < 60000 ? 5000 : 30000);
+  };
+  S.diagTimer = setTimeout(tick, 2000);
+}
+
+function stopDiag() {
+  clearTimeout(S.diagTimer);
+  S.diagTimer = null;
 }
 
 // ------------------------------------------------------------------ ortam kontrolü
@@ -178,6 +211,8 @@ function onLinkState(link, s) {
   };
   const [t, k] = map[s] || [s, 'mid'];
   badge(t, k);
+  if (s === 'open') startDiag(link);
+  if (s === 'unstable') link.pairsText().then((t) => t && log('ICE (zayıf):', t)).catch(() => {});
   if (s === 'open' && !S.mux) onConnected();
   if ((s === 'failed' || s === 'closed') && (S.mux || s === 'failed')) onDisconnected(s === 'failed' ? 'bağlantı kurulamadı ya da düştü' : 'kanal kapandı');
 }
@@ -189,11 +224,13 @@ async function startRxPairing() {
   $('rx-start').disabled = true;
   status('rx-pair-status', 'Kamera izni isteniyor…');
   let stream = null;
+  let camErr = null;
   try {
     stream = await openCamera(S.facing);
   } catch (e) {
-    log('Kamera açılamadı:', errText(e));
-    status('rx-pair-status', 'Kamera açılamadı: ' + errText(e) + ' — yine de deneniyor (yanıt kodunu yapıştırabilirsiniz).', 'err');
+    camErr = errText(e);
+    log('Kamera açılamadı:', camErr);
+    status('rx-pair-status', 'Kamera açılamadı: ' + camErr + ' — yine de deneniyor (yanıt kodunu yapıştırabilirsiniz).', 'err');
   }
   try {
     status('rx-pair-status', 'Ağ adresleri toplanıyor…');
@@ -202,7 +239,9 @@ async function startRxPairing() {
     S.offerSig = sig;
     const qi = renderQr($('rx-qr'), sig.qr);
     $('rx-qr-info').textContent = `QR sürüm ${qi.version}, ${sig.bytes} bayt, ${sig.cands.length} adres: ${sig.cands.map((c) => c.address).join(', ')}`;
-    status('rx-pair-status', 'iPhone bu QR\'ı okutsun; ardından iPhone\'un gösterdiği yanıt QR\'ını bu kameraya gösterin.');
+    const note = hiddenAddressNote(sig.cands, camErr);
+    if (note) status('rx-pair-status', '⚠︎ ' + note, 'warn');
+    else status('rx-pair-status', 'iPhone bu QR\'ı okutsun; ardından iPhone\'un gösterdiği yanıt QR\'ını bu kameraya gösterin.');
     if (stream) startRxScanner(stream);
   } catch (e) {
     log('Teklif üretilemedi:', errText(e));
@@ -284,10 +323,12 @@ async function acceptOfferText(text) {
   try {
     status('tx-pair-status', 'Kod okundu, yanıt hazırlanıyor…');
     // Kamera izni yoksa (kod yapıştırıldıysa) yerel adresler için izin iste.
+    let camErr = null;
     try {
       await openCamera('environment');
     } catch (e) {
-      log('Kamera izni yok; yalnızca .local adresleri kullanılabilir:', errText(e));
+      camErr = errText(e);
+      log('Kamera izni yok; yalnızca .local adresleri kullanılabilir:', camErr);
     }
     const link = newLink();
     const sig = await link.acceptOffer(text);
@@ -298,7 +339,7 @@ async function acceptOfferText(text) {
     $('tx-copy').hidden = false;
     const qi = renderQr($('tx-qr'), sig.qr);
     $('tx-qr-info').textContent = `QR sürüm ${qi.version}, ${sig.bytes} bayt, ${sig.cands.length} adres: ${sig.cands.map((c) => c.address).join(', ')}`;
-    const adv = networkAdvice(link.remoteCands, sig.cands);
+    const adv = [networkAdvice(link.remoteCands, sig.cands), hiddenAddressNote(sig.cands, camErr), remoteHiddenNote(link.remoteCands)].filter(Boolean).join(' ');
     if (adv) {
       log('Ağ uyarısı:', adv);
       status('tx-pair-status', '⚠︎ ' + adv, 'warn');
@@ -366,11 +407,14 @@ function onDisconnected(why) {
   }
   S.disconnectReason = why;
   log('Köprü kapandı:', why);
+  stopDiag();
   teardownSession();
   keepAwake(false);
   const link = S.link;
   S.link = null;
-  link?.close();
+  // Kapatmadan önce son durumu günlüğe al (tanılama).
+  Promise.race([link?.pairsText(), new Promise((r) => setTimeout(r, 1500))])
+    .then((t) => t && log('ICE (son):', t)).catch(() => {}).finally(() => link?.close());
   if (S.role === 'receiver') {
     show('scr-pair-rx');
     status('rx-pair-status', `Bağlantı yok (${why}). Yeniden eşleştirmek için “Eşleşme kodu üret”e dokunun.`, 'err');
@@ -430,6 +474,9 @@ function renderTx() {
   $('tx-rate').textContent = fmtRate(rate);
   $('tx-totals').textContent = `iPad'e: ${fmtBytes(st.linkTx)} · iPad'den: ${fmtBytes(st.linkRx)} · internetten: ${fmtBytes(st.netRx)}${st.encRx ? ` (hattan ölçülen ${fmtBytes(st.encRx)})` : ''}`;
   $('tx-reqs').textContent = `Etkin: ${st.active} · toplam: ${st.reqs} · hata: ${st.errs}`;
+  const pv = S.tx.peerVis === 'hidden';
+  $('tx-warn').hidden = !pv;
+  if (pv) $('tx-warn').textContent = 'iPad\'de Köprü sayfası arka planda; iPad\'de Safari\'ye dönün.';
   $('tx-wake').textContent = awake() ? 'Açık tutuluyor ✓' : (wakeSupported() ? 'Etkin değil — düğmeye dokunun' : 'Desteklenmiyor: Ayarlar › Ekran ve Parlaklık › Otomatik Kilit › Asla');
   const quiet = Date.now() - tx.lastPing;
   $('tx-hero').textContent = quiet > 8000 ? `iPad'den ${Math.round(quiet / 1000)} sn'dir ses yok` : 'iPad\'e internet veriliyor';
@@ -667,6 +714,7 @@ function bind() {
     startRxPairing();
   };
   $('rx-log-copy').onclick = () => copy(logText());
+  for (const id of ['rx-plog-copy', 'tx-plog-copy']) $(id).onclick = () => copy(logText());
   $('rx-report').onclick = async () => {
     const t = report();
     await copy(t);
@@ -756,7 +804,7 @@ function bind() {
     }
   };
   onLog((line) => {
-    for (const id of ['rx-log', 'tx-log']) {
+    for (const id of ['rx-log', 'tx-log', 'rx-plog', 'tx-plog']) {
       const el = $(id);
       if (!el) continue;
       el.textContent += line + '\n';
@@ -768,6 +816,7 @@ function bind() {
   document.addEventListener('visibilitychange', () => {
     log('Görünürlük:', document.visibilityState);
     S.tx?.sendStats();
+    S.rx?.sendVis();
   });
 }
 

@@ -80,3 +80,5 @@ pre.log { background: var(--card); border: 1px solid var(--line); border-radius:
 pre.log.short { max-height: 28vh; }
 details { margin-top: 8px; }
 details textarea { margin: 6px 0; }
+details.plog { margin: 12px 0; }
+details.plog pre { margin-top: 6px; }

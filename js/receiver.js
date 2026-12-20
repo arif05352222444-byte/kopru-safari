@@ -56,8 +56,14 @@ export class Receiver extends Emitter {
     this._off = mux.on('frame', (t, sid, p) => this._frame(t, sid, p));
     this._offClose = mux.on('close', () => this._failAll(new Error('Köprü bağlantısı kapandı')));
     mux.trySend(T.HELLO, 0, toJson({ app: 'kopru-safari', v: VERSION, proto: PROTO, role: 'receiver', ua: navigator.userAgent }));
+    this.sendVis();
     this._pingTimer = setInterval(() => this._ping(), 2000);
     this._ping();
+  }
+
+  // iPhone'a bu sayfanın önde mi arka planda mı olduğunu bildir (iPhone günlüğünde görünür).
+  sendVis() {
+    this.mux.trySend(T.STATS, 0, toJson({ vis: document.visibilityState }));
   }
 
   get providerHasRelay() {
