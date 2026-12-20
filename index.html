@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Köprü">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+<title>Köprü Safari</title>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Köprü <small>Safari · <span id="ver"></span></small></div>
+  <div id="badge" class="badge off">Bağlı değil</div>
+</header>
+
+<main>
+  <!-- ======================================================= rol seçimi -->
+  <section id="scr-role" class="screen">
+    <h1>Bu cihaz ne yapacak?</h1>
+    <p class="muted">İki cihaz <b>aynı Wi‑Fi ağında</b> olmalı (iPhone'un kişisel erişim noktası ya da internetsiz bir modem). Ayrıntı: Test rehberi.</p>
+    <div class="roles">
+      <button id="pick-rx" class="role"><span class="big">iPad</span><span>İnterneti <b>ALACAK</b></span></button>
+      <button id="pick-tx" class="role"><span class="big">iPhone</span><span>İnterneti <b>VERECEK</b></span></button>
+    </div>
+    <h2>Tarayıcı kontrolü</h2>
+    <ul id="env" class="checks"></ul>
+    <p class="muted small">Bu sayfa yalnızca Safari içinde çalışan trafiği taşır; iPad'deki diğer uygulamalar bu yoldan internete çıkamaz.</p>
+  </section>
+
+  <!-- ======================================================= iPad eşleşme -->
+  <section id="scr-pair-rx" class="screen" hidden>
+    <h1>iPad · Eşleşme</h1>
+    <ol class="steps">
+      <li>iPhone'da bu sayfayı açıp <b>iPhone</b> rolünü seçin, <b>“iPad kodunu okut”</b>a dokunun.</li>
+      <li>Aşağıdaki QR'ı iPhone'a okutun.</li>
+      <li>iPhone'un ekrana getirdiği <b>yanıt QR'ını</b> bu iPad'in kamerasına gösterin.</li>
+    </ol>
+    <div class="pair">
+      <div class="card qrcard">
+        <canvas id="rx-qr" class="qr"></canvas>
+        <div id="rx-qr-info" class="muted small"></div>
+        <div class="row">
+          <button id="rx-start" class="primary">Eşleşme kodu üret</button>
+          <button id="rx-copy">Kodu kopyala</button>
+        </div>
+      </div>
+      <div class="card">
+        <video id="rx-video" class="cam mirror" playsinline muted></video>
+        <div class="row">
+          <button id="rx-cam-flip">Kamerayı değiştir</button>
+        </div>
+        <details>
+          <summary>Kamera yerine kodu yapıştır</summary>
+          <textarea id="rx-answer-text" rows="3" placeholder="k.… ile başlayan yanıt kodu"></textarea>
+          <button id="rx-answer-apply">Yanıtı uygula</button>
+        </details>
+      </div>
+    </div>
+    <p id="rx-pair-status" class="status"></p>
+    <p class="muted small">Kamera izni gerekir: Safari, yerel ağ adresini sayfaya yalnızca kamera izni varsa açıklar.</p>
+    <button id="rx-back" class="link">Rolü değiştir</button>
+  </section>
+
+  <!-- ======================================================= iPhone eşleşme -->
+  <section id="scr-pair-tx" class="screen" hidden>
+    <h1>iPhone · Eşleşme</h1>
+    <div class="card">
+      <video id="tx-video" class="cam" playsinline muted></video>
+      <canvas id="tx-qr" class="qr" hidden></canvas>
+      <div id="tx-qr-info" class="muted small"></div>
+      <div class="row">
+        <button id="tx-scan" class="primary">iPad kodunu okut</button>
+        <button id="tx-copy" hidden>Yanıt kodunu kopyala</button>
+      </div>
+      <details>
+        <summary>Kamera yerine kodu yapıştır</summary>
+        <textarea id="tx-offer-text" rows="3" placeholder="k.… ile başlayan iPad kodu"></textarea>
+        <button id="tx-offer-apply">Kodu uygula</button>
+      </details>
+    </div>
+    <p id="tx-pair-status" class="status"></p>
+    <div class="card">
+      <h2>Röle (genel siteler için)</h2>
+      <p id="tx-relay-state" class="muted"></p>
+      <button id="tx-relay-open">Röle ayarı</button>
+    </div>
+    <button id="tx-back" class="link">Rolü değiştir</button>
+  </section>
+
+  <!-- ======================================================= iPad ana ekran -->
+  <section id="scr-rx" class="screen" hidden>
+    <nav class="tabs" id="rx-tabs">
+      <button data-tab="durum" class="on">Durum</button>
+      <button data-tab="hiz">Hız testi</button>
+      <button data-tab="tarayici">Tarayıcı</button>
+      <button data-tab="indir">İndir</button>
+      <button data-tab="gunluk">Günlük</button>
+    </nav>
+
+    <div class="tab" data-tab="durum">
+      <div class="grid">
+        <div class="card"><h3>Yol</h3><div id="rx-path" class="mono"></div></div>
+        <div class="card"><h3>Gecikme (iPad⇄iPhone)</h3><div id="rx-rtt" class="kpi">-</div></div>
+        <div class="card"><h3>iPhone</h3><div id="rx-peer"></div></div>
+        <div class="card"><h3>Bu iPad'e gelen</h3><div id="rx-bytes" class="kpi">-</div><div id="rx-bytes2" class="muted small"></div></div>
+      </div>
+      <p id="rx-warn" class="warn" hidden></p>
+      <div class="row">
+        <button id="rx-disconnect">Bağlantıyı kes</button>
+        <button id="rx-repair">Yeniden eşleştir</button>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="hiz" hidden>
+      <p class="muted">Tüm testler gerçek veri taşır ve içeriği doğrular. İnternet testleri iPhone'un mobil verisini harcar (yaklaşık değerler yanlarında).</p>
+      <div class="tests">
+        <button data-test="link">Yerel bağlantı (iPad⇄iPhone, internet harcamaz)</button>
+        <button data-test="net-short">İnternet · doğrudan · kısa (≈4 MB)</button>
+        <button data-test="net-long">İnternet · doğrudan · uzun (≤12 sn, ≈15–30 MB)</button>
+        <button data-test="relay-net">İnternet · röle üzerinden (≈4–30 MB)</button>
+        <button data-test="relay-line">Röle hattı indirme + yükleme (≈8 sn + 8 MB)</button>
+        <button data-test="latency">Gecikme (doğrudan ve röle)</button>
+      </div>
+      <div id="speed-live" class="kpi"></div>
+      <table class="results"><thead><tr><th>Test</th><th>Hız</th><th>Veri</th><th>Süre</th><th>Doğrulama</th></tr></thead><tbody id="speed-results"></tbody></table>
+    </div>
+
+    <div class="tab" data-tab="tarayici" hidden>
+      <form id="br-form" class="addr">
+        <button type="button" id="br-back" title="Geri">‹</button>
+        <button type="button" id="br-fwd" title="İleri">›</button>
+        <button type="button" id="br-reload" title="Yenile">↻</button>
+        <input id="br-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="adres veya arama">
+        <select id="br-mode"><option value="auto">Otomatik</option><option value="relay">Röle</option><option value="direct">Doğrudan</option></select>
+        <button type="submit" class="primary">Git</button>
+      </form>
+      <p id="br-note" class="muted small">Deneysel: sayfalar köprü üzerinden yüklenir. Genel siteler için iPhone'da röle ayarlı olmalı. Giriş/şifre gerektiren sitelerde kullanmayın (tüm siteler aynı Köprü kökeninde çalışır).</p>
+      <iframe id="br-frame" sandbox="allow-scripts allow-forms allow-same-origin allow-downloads" referrerpolicy="no-referrer"></iframe>
+      <div id="br-stats" class="muted small"></div>
+    </div>
+
+    <div class="tab" data-tab="indir" hidden>
+      <form id="dl-form" class="addr">
+        <input id="dl-url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://… dosya adresi">
+        <select id="dl-mode"><option value="auto">Otomatik</option><option value="relay">Röle</option><option value="direct">Doğrudan</option></select>
+        <button type="submit" class="primary">İndir</button>
+      </form>
+      <div id="dl-progress" class="kpi"></div>
+      <div id="dl-result"></div>
+    </div>
+
+    <div class="tab" data-tab="gunluk" hidden>
+      <div class="row"><button id="rx-log-copy">Günlüğü kopyala</button><button id="rx-report">Tanılama raporu</button></div>
+      <pre id="rx-log" class="log"></pre>
+    </div>
+  </section>
+
+  <!-- ======================================================= iPhone ana ekran -->
+  <section id="scr-tx" class="screen" hidden>
+    <div class="card hero">
+      <div id="tx-hero">iPad'e internet veriliyor</div>
+      <div id="tx-rate" class="kpi">-</div>
+      <div id="tx-totals" class="muted"></div>
+    </div>
+    <p class="warn">Bu sayfa <b>açık</b>, Safari <b>önde</b> ve ekran <b>açık</b> kalmalı. Kilitlenirse veya başka uygulamaya geçilirse iOS köprüyü askıya alır.</p>
+    <div class="grid">
+      <div class="card"><h3>Ekran açık tutma</h3><div id="tx-wake"></div><button id="tx-wake-btn">Ekranı açık tut</button></div>
+      <div class="card"><h3>Yol</h3><div id="tx-path" class="mono"></div></div>
+      <div class="card"><h3>Röle</h3><div id="tx-relay-state2"></div><button id="tx-relay-open2">Röle ayarı</button></div>
+      <div class="card"><h3>İstekler</h3><div id="tx-reqs"></div></div>
+    </div>
+    <div class="row">
+      <button id="tx-disconnect">Bağlantıyı kes</button>
+      <button id="tx-log-copy">Günlüğü kopyala</button>
+    </div>
+    <pre id="tx-log" class="log short"></pre>
+  </section>
+
+  <!-- ======================================================= röle ayarı (iPhone) -->
+  <section id="scr-relay" class="screen" hidden>
+    <h1>Röle ayarı</h1>
+    <p class="muted">Röle, kendi bilgisayarınızda çalışan <b>kopru-role</b> programıdır. Safari, CORS izni vermeyen sitelerin içeriğini okuyamadığı için genel sitelere erişim röle üzerinden yapılır. Kurulum: Test rehberi.</p>
+    <label>Röle adresi <input id="relay-url" type="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….trycloudflare.com"></label>
+    <label>Belirteç <input id="relay-token" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="röle penceresindeki belirteç"></label>
+    <div class="row">
+      <button id="relay-scan">QR ile ayarla</button>
+      <button id="relay-test">Test et</button>
+      <button id="relay-save" class="primary">Kaydet</button>
+      <button id="relay-clear">Sil</button>
+    </div>
+    <video id="relay-video" class="cam" playsinline muted hidden></video>
+    <p id="relay-status" class="status"></p>
+    <button id="relay-back" class="link">Geri</button>
+  </section>
+</main>
+</body>
+</html>
